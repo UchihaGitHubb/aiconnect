@@ -167,8 +167,13 @@ export function useChatKeptUnder(options: UseAiChatOptions, key: string | null) 
     if (left.current || connection.status !== 'connected' || (!text && asked.attachments.length === 0)) {
       return;
     }
+    // The instructions are read at the conversation's first question, as its guards are, since a page may load them
+    // after the chat mounted. Once the model has read them they stay until `reset`.
+    if (transcriptRef.current.length === 1) {
+      transcriptRef.current = [{ role: 'system', content: system }];
+    }
     await sendQuestion({ ...asked, text }, contextOf(connection));
-  }, [client, contextOf, left]);
+  }, [client, contextOf, left, system, transcriptRef]);
 
   const reset = useCallback(() => {
     abortRef.current?.abort();

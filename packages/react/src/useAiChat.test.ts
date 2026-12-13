@@ -294,3 +294,39 @@ test('a failed answer keeps the very error the session threw as its cause', asyn
   assert.equal(failure.cause, refused);
   assert.equal(failure.code, 'account_no_credit');
 });
+
+// Starts a render of the hook from its first cell, as React does when the page renders it again with new props.
+function nextRender(): void {
+  runCleanups();
+  cells.cursor = 0;
+  cells.effects = [];
+}
+
+// The instructions block the model received with the given chat of the session.
+function instructionsOf(request: ChatRequest): string {
+  return String(request.messages[0]?.content);
+}
+
+test('instructions the page loads after the chat mounted reach the model with the first question', async () => {
+  const { session, requests } = bookSession('It costs 12 EUR.');
+  connect(session);
+  useAiChat({ system: '' });
+  nextRender();
+  await useAiChat({ system: 'You sell books. Prices are in EUR.' }).send('How much is Piranesi?');
+  assert.match(instructionsOf(requests[0]), /You sell books\. Prices are in EUR\./);
+});
+
+test('instructions that change once the model read them wait for New chat', async () => {
+  const { session, requests } = bookSession('Hello.', 'Still books.', 'Bonjour.');
+  connect(session);
+  await useAiChat({ system: 'You sell books.' }).send('Hello?');
+  nextRender();
+  const chat = useAiChat({ system: 'Tu vends des livres.' });
+  await chat.send('And now?');
+  assert.match(instructionsOf(requests[1]), /You sell books\./);
+  assert.doesNotMatch(instructionsOf(requests[1]), /Tu vends des livres\./);
+  chat.reset();
+  nextRender();
+  await useAiChat({ system: 'Tu vends des livres.' }).send('Bonjour ?');
+  assert.match(instructionsOf(requests[2]), /Tu vends des livres\./);
+});
